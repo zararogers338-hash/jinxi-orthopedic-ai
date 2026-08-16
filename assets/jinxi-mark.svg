@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Jinxi">
+  <rect width="64" height="64" rx="16" fill="#101512"/>
+  <path d="M18 18h28v8H34v12c0 8-5 12-13 12h-3v-8h3c3 0 5-1 5-5V26h-8z" fill="#69e39c"/>
+  <circle cx="44" cy="44" r="6" fill="#f5f7f5"/>
+</svg>

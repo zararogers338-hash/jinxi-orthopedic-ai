@@ -1,0 +1,28 @@
+name: Bug report
+description: Report a reproducible Jinxi problem
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: Include the exact steps and the observed result.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Jinxi version
+      placeholder: 2.0.0
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Operating system
+      placeholder: Windows 11 x64
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Logs
+      description: Remove API keys and patient-identifying data before pasting.
+      render: shell

@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0.0",
+  "id": "core-runtime",
+  "name": "Jinxi Research Runtime Core",
+  "version": "2.0.0",
+  "kind": "policy",
+  "description": "Model-neutral OIR, provenance, prompt governance, execution and validation policy.",
+  "compatibility": ">=2.0.0 <3.0.0",
+  "trust_level": "core",
+  "enabled_by_default": true,
+  "dependencies": {},
+  "permissions": {
+    "filesystem": { "read": [], "write": [] },
+    "network": { "allowed": false, "domains": [] },
+    "subprocess": false,
+    "gpu": false,
+    "secrets": [],
+    "sensitive_data": false
+  },
+  "prompts": ["prompts/research-constitution.json"],
+  "tools": [],
+  "validators": ["core.schema", "core.provenance"],
+  "ui_extensions": [],
+  "entrypoints": {}
+}

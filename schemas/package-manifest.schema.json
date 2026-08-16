@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jinxi.local/schemas/package-manifest-1.0.0.json",
+  "type": "object",
+  "required": ["schema_version", "id", "name", "version", "kind", "description", "compatibility", "trust_level", "enabled_by_default", "dependencies", "permissions", "prompts", "tools", "validators", "ui_extensions", "entrypoints"],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{2,127}$" },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+" },
+    "kind": { "enum": ["skill", "agent", "tool", "model-adapter", "workflow", "validator", "policy", "ui-extension", "vertical-profile"] },
+    "trust_level": { "enum": ["core", "verified", "local", "untrusted"] },
+    "enabled_by_default": { "type": "boolean" },
+    "dependencies": { "type": "object", "additionalProperties": { "type": "string" } },
+    "prompts": { "type": "array", "items": { "type": "string" } },
+    "tools": { "type": "array", "items": { "type": "string" } },
+    "validators": { "type": "array", "items": { "type": "string" } },
+    "ui_extensions": { "type": "array", "items": { "type": "string" } }
+  },
+  "additionalProperties": true
+}

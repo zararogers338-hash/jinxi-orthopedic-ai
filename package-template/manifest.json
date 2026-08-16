@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0.0",
+  "id": "example-package",
+  "name": "Example Jinxi Package",
+  "version": "0.1.0",
+  "kind": "tool",
+  "description": "Replace with a concise package description.",
+  "compatibility": ">=2.0.0 <3.0.0",
+  "trust_level": "local",
+  "enabled_by_default": false,
+  "dependencies": { "core-runtime": "^2.0.0" },
+  "permissions": {
+    "filesystem": { "read": [], "write": [] },
+    "network": { "allowed": false, "domains": [] },
+    "subprocess": false,
+    "gpu": false,
+    "secrets": [],
+    "sensitive_data": false
+  },
+  "prompts": [],
+  "tools": ["example.tool"],
+  "validators": [],
+  "ui_extensions": [],
+  "entrypoints": { "runtime": "tools/example.ts" }
+}

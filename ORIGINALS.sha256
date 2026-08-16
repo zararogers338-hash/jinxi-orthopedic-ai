@@ -1,0 +1,12 @@
+# SHA-256 of preserved source files in C:\Users\夏霖云\Downloads\obsidian-v5\opencode-dev
+2a2d2fba5376813dab2df18ed1f29fec432ac2f0bbc2a9d8b500dfb49a91887b  packages/core/src/model-adapter/kimi.ts
+810a22ad7c84a76f7de0168fcadedeed99f44fca4db37f672aaa696a7a36d89c  packages/core/src/medical/jinxi-pipeline.ts
+abd144926c2633007585ce6198a3fe28dce43f52dc3e42f199dcbd3c3fde309d  packages/core/src/medical/dicom-reader-dcmjs.ts
+0eebd05a55d59a2a8f2112e08077ee6ad3452279b06ff5494b8760825a19dbf1  packages/opencode/src/jinxi/service.ts
+98266c9b19e5e0911db2f581574b7e1aef3db0810bc60844cca6594cc35e8217  packages/opencode/src/server/routes/instance/httpapi/handlers/jinxi.ts
+b37f939887f2fcbac4ece93de9a374e8464077ceb7ea3fbb31bff9db694d0689  packages/app/src/pages/session/jinxi-panel.tsx
+2e3127c4eca853fd994d07b7cd01083f1ec942730f84d7e03150f748859827bf  packages/core/src/oir/store.ts
+2c97a959387de5c493f373fb0437233ceb1a567548758ef399552e1a8ff0a97f  packages/opencode/src/claw/types.ts
+c87c6d71ebbba9279c0368bc1f1291fd5e155e8328a54c397c3d92249f7caf54  packages/opencode/src/claw/manager.ts
+85989ef2dfa2d93f637e1ac54d8dee0f54811a928b6a06a834245b722d0ae570  packages/opencode/src/claw/audit.ts
+d9260073c4bc1e77cf2c9ef53e527e78c923161ba85a35e34aaf209a5fe0797c  packages/opencode/src/yuheng/plan-adapter.ts

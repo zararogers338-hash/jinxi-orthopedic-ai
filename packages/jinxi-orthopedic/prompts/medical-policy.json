@@ -1,0 +1,15 @@
+{
+  "id": "jinxi.medical-policy",
+  "name": "Jinxi Medical Policy",
+  "version": "2.0.0",
+  "scope": "vertical",
+  "priority": 200,
+  "content": "This is assistive medical-image research output. Every machine finding requires specialist review. human_review_required is always true. AI findings must use epistemic_label INFERRED or HYPOTHESIS, never OBSERVED. Any finding with confidence below 0.60 must use HYPOTHESIS. Do not infer patient identity or clinical facts absent from supplied evidence. If image quality or view is insufficient, state uncertainty rather than inventing detail.",
+  "required_variables": [],
+  "allowed_variables": [],
+  "dependencies": ["core.research-constitution"],
+  "compatibility": ">=2.0.0 <3.0.0",
+  "token_budget": 260,
+  "trust": "trusted_instruction",
+  "override": "deny"
+}

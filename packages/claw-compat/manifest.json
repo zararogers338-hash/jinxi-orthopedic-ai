@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0.0",
+  "id": "claw-compat",
+  "name": "Cloud & Claw Governance Compatibility",
+  "version": "2.0.0",
+  "kind": "tool",
+  "description": "Pure TypeScript adapter preserving bounded Cloud membership, budgets, leases, signed messages, conflict-of-interest and lifecycle invariants.",
+  "compatibility": ">=2.0.0 <3.0.0",
+  "trust_level": "verified",
+  "enabled_by_default": false,
+  "dependencies": { "core-runtime": "^2.0.0" },
+  "permissions": {
+    "filesystem": { "read": [], "write": ["local-sqlite:oir"] },
+    "network": { "allowed": false, "domains": [] },
+    "subprocess": false,
+    "gpu": false,
+    "secrets": [],
+    "sensitive_data": false
+  },
+  "prompts": [],
+  "tools": ["claw.cloud.create", "claw.member.join", "claw.lease.spend", "claw.message.send"],
+  "validators": ["claw.capacity", "claw.budget", "claw.conflict-of-interest"],
+  "ui_extensions": [],
+  "entrypoints": { "runtime": "src/compat/claw.ts" }
+}

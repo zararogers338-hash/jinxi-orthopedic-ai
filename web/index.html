@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Jinxi orthopedic AI research workbench">
+  <title>Jinxi / 金玺</title>
+  <script>
+    try { document.documentElement.dataset.theme = localStorage.getItem("jinxi.theme") === "film" ? "film" : "paper" } catch {}
+  </script>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="wordmark" data-command="study" aria-label="回到研究工作台">
+      <span class="mark">JX</span><span>JINXI</span><span class="cn">金玺</span>
+    </button>
+    <nav class="topnav" aria-label="主导航">
+      <button class="nav-link active" data-view="study">STUDY</button>
+      <button class="nav-link" data-view="runs">RUNS</button>
+      <button class="nav-link" data-view="trace">TRACE</button>
+      <button class="nav-link" data-view="packages">PACKAGES</button>
+      <button class="nav-link" data-view="prompts">PROMPTS</button>
+    </nav>
+    <button id="commandButton" class="command-trigger" type="button"><span>search or run a command</span><kbd>CTRL K</kbd></button>
+    <div class="top-actions">
+      <div class="service-meta"><span id="serviceDot" class="service-dot"></span><span id="serviceText">CHECKING</span></div>
+      <button id="settingsButton" class="square-control settings-control" type="button" aria-label="打开模型设置" title="Model settings">
+        <span class="settings-glyph" aria-hidden="true"><i></i><i></i><i></i></span>
+      </button>
+      <button id="themeButton" class="square-control theme-control" type="button" aria-label="切换暗黑模式" aria-pressed="false" title="Dark mode">
+        <span class="theme-glyph" aria-hidden="true"><i></i></span>
+      </button>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <aside class="rail">
+      <div class="rail-section">
+        <div class="rail-label">PROJECT</div>
+        <button class="rail-item active" data-view="study"><span>01</span><b>Current study</b></button>
+        <button class="rail-item" data-view="runs"><span>02</span><b>Run history</b></button>
+      </div>
+      <div class="rail-section">
+        <div class="rail-label">RUNTIME</div>
+        <button class="rail-item" data-view="trace"><span>03</span><b>Evidence graph</b></button>
+        <button class="rail-item" data-view="packages"><span>04</span><b>Capabilities</b></button>
+        <button class="rail-item" data-view="prompts"><span>05</span><b>Prompt layers</b></button>
+      </div>
+      <div class="rail-foot">
+        <div>JINXI / 2.0</div>
+        <div>LOCAL RESEARCH RUNTIME</div>
+      </div>
+    </aside>
+
+    <section class="view active" id="view-study" data-view-panel="study">
+      <div class="view-head">
+        <div>
+          <div class="breadcrumb">~/jinxi/studies/current</div>
+          <h1>Orthopedic study</h1>
+          <p>Image-grounded findings with deterministic constraints and complete provenance.</p>
+        </div>
+        <div class="head-actions">
+          <button id="newStudyButton" class="button secondary" type="button">NEW STUDY</button>
+          <button id="runButtonTop" class="button primary" type="button" disabled>RUN ANALYSIS</button>
+        </div>
+      </div>
+
+      <div class="constitutional-line">
+        <span>POLICY 01</span>
+        <p>AI output is limited to INFERRED / HYPOTHESIS. Confidence below 0.60 becomes HYPOTHESIS. Human review remains required.</p>
+      </div>
+
+      <div class="study-grid">
+        <aside class="input-column pane">
+          <div class="pane-title"><span>INPUT</span><span>01 / 03</span></div>
+          <div id="dropZone" class="drop-zone" role="button" tabindex="0">
+            <div class="drop-glyph">+</div>
+            <strong>DROP RADIOGRAPH</strong>
+            <span>JPEG / PNG / WEBP / DICOM</span>
+            <span>MAXIMUM 50 MB</span>
+          </div>
+          <input id="fileInput" type="file" accept=".jpg,.jpeg,.png,.webp,.dcm,.dicom,image/jpeg,image/png,image/webp,application/dicom" hidden>
+          <div id="fileRow" class="file-row hidden">
+            <span id="fileType">IMG</span>
+            <div><strong id="fileName"></strong><small id="fileMeta"></small></div>
+            <button id="removeFile" type="button" aria-label="移除影像">×</button>
+          </div>
+
+          <label class="field">
+            <span>BODY REGION</span>
+            <select id="bodyRegion">
+              <option value="knee">Knee / 膝</option>
+              <option value="hip">Hip / 髋</option>
+              <option value="shoulder">Shoulder / 肩</option>
+              <option value="spine">Spine / 脊柱</option>
+              <option value="hand and wrist">Hand + wrist / 手腕</option>
+              <option value="foot and ankle">Foot + ankle / 足踝</option>
+              <option value="elbow">Elbow / 肘</option>
+              <option value="general orthopedic">General / 通用</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>ANALYSIS TARGETS</span>
+            <input id="analysisTargets" value="alignment, fracture, joint space, hardware, soft tissue" maxlength="600">
+          </label>
+          <label class="field">
+            <span>CLINICAL CONTEXT <i>UNTRUSTED DATA</i></span>
+            <textarea id="clinicalContext" maxlength="6000" placeholder="History, symptoms, acquisition notes. This content is isolated from instructions."></textarea>
+          </label>
+          <div class="mode-row">
+            <span>EXECUTION MODE</span>
+            <label><input type="radio" name="mode" value="streaming" checked><b>STREAM</b></label>
+            <label><input type="radio" name="mode" value="blocking"><b>BLOCK</b></label>
+          </div>
+          <button id="runButton" class="button primary wide" type="button" disabled>RUN ANALYSIS</button>
+          <div class="privacy-note">Source pixels remain in memory for this run and are not persisted. OIR stores hashes, evidence and validation records.</div>
+        </aside>
+
+        <section class="viewer-column pane">
+          <div class="pane-title">
+            <span>VIEWPORT</span>
+            <div class="segmented">
+              <button id="basicViewer" class="active" type="button">BASIC</button>
+              <button id="cornerstoneViewer" type="button">DICOM TOOLS</button>
+            </div>
+          </div>
+          <div id="viewerStage" class="viewer-stage">
+            <div class="viewer-empty">
+              <div class="xray-grid" aria-hidden="true"></div>
+              <strong>NO STUDY LOADED</strong>
+              <span>Drop a radiograph in the input column.</span>
+            </div>
+          </div>
+          <div class="viewport-foot">
+            <span id="viewportInfo">SOURCE / —</span>
+            <span id="viewportMode">RENDERER / BASIC</span>
+          </div>
+        </section>
+
+        <aside class="result-column pane">
+          <div class="pane-title"><span>ANALYSIS</span><span id="analysisCounter">00 FINDINGS</span></div>
+          <div id="runStatus" class="run-status idle">
+            <div class="status-line"><span id="statusMark">○</span><strong id="statusTitle">READY</strong><time id="statusTime">00:00</time></div>
+            <p id="statusDetail">Load an image to begin a governed research run.</p>
+          </div>
+          <div id="executionSteps" class="execution-steps" aria-label="执行步骤"></div>
+          <div id="resultRoot" class="result-root empty">
+            <p>Structured impression, findings, validation and OIR provenance will appear here.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="view" id="view-runs" data-view-panel="runs">
+      <div class="view-head"><div><div class="breadcrumb">~/jinxi/runs</div><h1>Run history</h1><p>Durable checkpoints and results stored in local SQLite.</p></div><button id="refreshRuns" class="button secondary">REFRESH</button></div>
+      <div class="table-shell"><table><thead><tr><th>RUN</th><th>STUDY</th><th>REGION</th><th>STATUS</th><th>UPDATED</th></tr></thead><tbody id="runsBody"></tbody></table></div>
+    </section>
+
+    <section class="view" id="view-trace" data-view-panel="trace">
+      <div class="view-head"><div><div class="breadcrumb">~/jinxi/evidence/trace</div><h1>Evidence graph</h1><p>Claims, evidence, validation and provenance for the selected run.</p></div><button id="refreshTrace" class="button secondary">REFRESH</button></div>
+      <div id="traceSummary" class="trace-summary">SELECT A COMPLETED RUN</div>
+      <div id="traceGraph" class="trace-graph"></div>
+    </section>
+
+    <section class="view" id="view-packages" data-view-panel="packages">
+      <div class="view-head"><div><div class="breadcrumb">~/jinxi/packages</div><h1>Capabilities</h1><p>Versioned packages with explicit permissions, dependencies and trust.</p></div><button id="refreshPackages" class="button secondary">REFRESH</button></div>
+      <div id="packageList" class="package-list"></div>
+    </section>
+
+    <section class="view" id="view-prompts" data-view-panel="prompts">
+      <div class="view-head"><div><div class="breadcrumb">~/jinxi/prompts/inspect</div><h1>Prompt inspector</h1><p>Exact composition layers, versions, token estimates and trust boundaries.</p></div><button id="copyPrompt" class="button secondary" disabled>COPY FINAL PROMPT</button></div>
+      <div class="prompt-layout"><div id="promptLayers" class="prompt-layers"></div><pre id="promptContent" class="prompt-content">SELECT A RUN WITH A PROMPT COMPOSITION.</pre></div>
+    </section>
+  </main>
+
+  <dialog id="settingsDrawer" class="settings-drawer" aria-labelledby="settingsTitle">
+    <form id="modelSettingsForm" class="settings-form">
+      <header class="settings-head">
+        <div>
+          <div class="settings-kicker">RUNTIME / CONNECTION</div>
+          <h2 id="settingsTitle">Model settings</h2>
+          <p>自定义 OpenAI-compatible 地址、密钥与视觉模型。</p>
+        </div>
+        <button id="closeSettings" class="square-control" type="button" aria-label="关闭设置">×</button>
+      </header>
+
+      <div class="settings-status" aria-live="polite">
+        <span id="settingsStatusDot" class="service-dot"></span>
+        <div><strong id="settingsStatusText">CHECKING</strong><small id="settingsStatusMeta">—</small></div>
+      </div>
+
+      <div class="settings-body">
+        <label class="settings-field">
+          <span>API BASE URL <i>自定义地址</i></span>
+          <input id="settingsBaseUrl" name="base_url" type="url" required maxlength="2048" autocomplete="url" spellcheck="false" placeholder="https://api.example.com/v1">
+          <small>服务会自动在该地址后调用 <code>/chat/completions</code>。</small>
+        </label>
+
+        <label class="settings-field">
+          <span>MODEL ID <i>模型</i></span>
+          <input id="settingsModel" name="model" list="modelOptions" required maxlength="128" autocomplete="off" spellcheck="false" placeholder="kimi-for-coding">
+          <datalist id="modelOptions"><option value="kimi-for-coding"></option></datalist>
+          <small>可直接输入任意由目标接口支持的模型 ID。</small>
+        </label>
+
+        <label class="settings-field">
+          <span>API KEY <i id="settingsKeyState">未配置</i></span>
+          <div class="secret-field">
+            <input id="settingsApiKey" name="api_key" type="password" maxlength="4096" autocomplete="new-password" spellcheck="false" placeholder="输入密钥">
+            <button id="toggleApiKey" type="button">SHOW</button>
+          </div>
+          <small>留空会保留现有密钥；读取接口永不回传密钥明文。</small>
+        </label>
+
+        <div id="settingsError" class="settings-error" role="alert" hidden></div>
+        <div class="settings-note"><span>LOCAL 01</span><p>连接配置仅保存在本机 Jinxi SQLite。分析仍固定使用 temperature = 1，并保持三重宪法约束。</p></div>
+      </div>
+
+      <footer class="settings-actions">
+        <button id="resetModelSettings" class="button secondary" type="button">RESTORE DEFAULTS</button>
+        <button id="saveModelSettings" class="button primary" type="submit">SAVE CONNECTION</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="commandPalette" class="command-palette">
+    <form method="dialog">
+      <div class="palette-input"><span>&gt;</span><input id="commandInput" autocomplete="off" placeholder="Type a command..."><kbd>ESC</kbd></div>
+      <div id="commandList" class="command-list"></div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast" role="status"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

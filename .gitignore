@@ -1,0 +1,12 @@
+node_modules/
+.check/
+build/
+dist/
+release/
+data/*.sqlite*
+logs/*.log
+tests/*.sqlite*
+tests/visual-*
+tests/fixture-*.png
+.env*
+!.env.example
