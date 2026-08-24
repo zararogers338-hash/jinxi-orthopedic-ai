@@ -13,6 +13,6 @@
     "release:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows-release.ps1"
   },
   "dependencies": {
-    "dcmjs": "^0.45.0"
+    "dcmjs": "^0.52.0"
   }
 }
