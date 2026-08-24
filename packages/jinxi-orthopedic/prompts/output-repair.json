@@ -6,7 +6,7 @@
   "priority": 400,
   "content": "VALIDATION RETRY. The previous output hash {{invalid_output_sha256}} was truncated or schema-invalid. Re-analyze the attached source image and emit the entire compact JSON object from the beginning. Do not continue, quote, or merely close the previous text. Return JSON only.",
   "required_variables": ["invalid_output_sha256"],
-  "allowed_variables": ["modality", "body_part", "view_position", "analysis_targets", "clinical_context", "invalid_output_sha256"],
+  "allowed_variables": ["modality", "body_part", "view_position", "analysis_targets", "clinical_context", "invalid_output_sha256", "output_language"],
   "dependencies": ["jinxi.orthopedic-xray"],
   "compatibility": ">=2.0.0 <3.0.0",
   "token_budget": 180,

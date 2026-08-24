@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite"
 import { mkdirSync } from "node:fs"
 import { dirname } from "node:path"
 import { config } from "../config.ts"
-import type { OIRObject, OIRStatus, OIRType, PackageManifest, ProducerRef, PromptComposition, RunRecord } from "./contracts.ts"
+import type { ChatLanguage, ChatMessageRecord, ChatRole, ChatThreadRecord, OIRObject, OIRStatus, OIRType, PackageManifest, ProducerRef, PromptComposition, RunRecord } from "./contracts.ts"
 import { stableId } from "./utils.ts"
 
 mkdirSync(dirname(config.databasePath), { recursive: true })
@@ -73,8 +73,27 @@ export class OIRStore {
         data JSON NOT NULL,
         updated_at INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS chat_threads (
+        run_id TEXT PRIMARY KEY,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        FOREIGN KEY(run_id) REFERENCES runs(run_id) ON DELETE CASCADE
+      );
+      CREATE TABLE IF NOT EXISTS chat_messages (
+        message_id TEXT PRIMARY KEY,
+        run_id TEXT NOT NULL,
+        role TEXT NOT NULL CHECK(role IN ('user','assistant')),
+        content TEXT NOT NULL,
+        language TEXT NOT NULL CHECK(language IN ('zh-CN','en')),
+        model_id TEXT,
+        created_at INTEGER NOT NULL,
+        FOREIGN KEY(run_id) REFERENCES chat_threads(run_id) ON DELETE CASCADE
+      );
+      CREATE INDEX IF NOT EXISTS idx_chat_messages_run ON chat_messages(run_id, created_at, message_id);
       INSERT OR IGNORE INTO schema_migrations(version, name, applied_at)
       VALUES (1, 'jinxi-foundation', unixepoch('subsec') * 1000);
+      INSERT OR IGNORE INTO schema_migrations(version, name, applied_at)
+      VALUES (2, 'result-grounded-chat', unixepoch('subsec') * 1000);
     `)
   }
 
@@ -191,6 +210,68 @@ export class OIRStore {
 
   deleteSetting(key: string): boolean {
     return this.database.prepare("DELETE FROM app_settings WHERE key=?").run(key).changes > 0
+  }
+
+  appendChatMessage(input: {
+    run_id: string
+    role: ChatRole
+    content: string
+    language: ChatLanguage
+    model_id?: string
+  }): ChatMessageRecord {
+    const now = Date.now()
+    const message: ChatMessageRecord = {
+      message_id: stableId("chat_message"),
+      run_id: input.run_id,
+      role: input.role,
+      content: input.content,
+      language: input.language,
+      ...(input.model_id ? { model_id: input.model_id } : {}),
+      created_at: now,
+    }
+    this.database.transaction(() => {
+      this.database.prepare("INSERT OR IGNORE INTO chat_threads(run_id,created_at,updated_at) VALUES(?,?,?)")
+        .run(input.run_id, now, now)
+      this.database.prepare("UPDATE chat_threads SET updated_at=? WHERE run_id=?").run(now, input.run_id)
+      this.database.prepare("INSERT INTO chat_messages(message_id,run_id,role,content,language,model_id,created_at) VALUES(?,?,?,?,?,?,?)")
+        .run(message.message_id, message.run_id, message.role, message.content, message.language, message.model_id ?? null, message.created_at)
+    })()
+    return message
+  }
+
+  chatThread(runId: string, limit = 100): ChatThreadRecord {
+    const safeLimit = Math.min(200, Math.max(1, Math.floor(limit)))
+    const thread = this.database.prepare("SELECT created_at,updated_at FROM chat_threads WHERE run_id=?").get(runId) as { created_at: number; updated_at: number } | null
+    const rows = this.database.prepare(`
+      SELECT message_id,run_id,role,content,language,model_id,created_at FROM (
+        SELECT message_id,run_id,role,content,language,model_id,created_at
+        FROM chat_messages WHERE run_id=? ORDER BY created_at DESC,message_id DESC LIMIT ?
+      ) ORDER BY created_at,message_id
+    `).all(runId, safeLimit) as Array<Record<string, unknown>>
+    const messages = rows.map((row): ChatMessageRecord => ({
+      message_id: String(row.message_id),
+      run_id: String(row.run_id),
+      role: String(row.role) as ChatRole,
+      content: String(row.content),
+      language: String(row.language) as ChatLanguage,
+      ...(row.model_id ? { model_id: String(row.model_id) } : {}),
+      created_at: Number(row.created_at),
+    }))
+    return {
+      run_id: runId,
+      created_at: Number(thread?.created_at ?? 0),
+      updated_at: Number(thread?.updated_at ?? 0),
+      messages,
+    }
+  }
+
+  clearChat(runId: string): number {
+    let removed = 0
+    this.database.transaction(() => {
+      removed = this.database.prepare("DELETE FROM chat_messages WHERE run_id=?").run(runId).changes
+      this.database.prepare("DELETE FROM chat_threads WHERE run_id=?").run(runId)
+    })()
+    return removed
   }
 
   close(): void {

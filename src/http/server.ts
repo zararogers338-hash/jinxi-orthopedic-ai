@@ -1,6 +1,6 @@
 import { basename, extname, join } from "node:path"
 import { config } from "../config.ts"
-import type { FailureRecord, RunRecord } from "../core/contracts.ts"
+import type { ChatLanguage, FailureRecord, RunRecord } from "../core/contracts.ts"
 import { LocalPackageRegistry } from "../core/packages.ts"
 import { PromptRegistry } from "../core/prompts.ts"
 import { OIRStore, makeOIR } from "../core/store.ts"
@@ -9,6 +9,7 @@ import { AppError, jsonResponse, normalizeRunId, sha256 } from "../core/utils.ts
 import { KimiVisionAdapter } from "../adapters/kimi.ts"
 import { runJinxiAnalysis } from "../jinxi/analysis.ts"
 import type { AnalysisInput, SupportedMime } from "../jinxi/contracts.ts"
+import { buildResultChatRequest, normalizeLanguage } from "../jinxi/chat.ts"
 
 interface UploadSlot {
   input: AnalysisInput
@@ -22,6 +23,7 @@ const modelSettings = new ModelSettings(store)
 const model = new KimiVisionAdapter(() => modelSettings.connection())
 const uploads = new Map<string, UploadSlot>()
 const active = new Map<string, Promise<unknown>>()
+const activeChats = new Set<string>()
 
 function mime(file: File): SupportedMime {
   const type = file.type.toLowerCase().split(";")[0] ?? ""
@@ -66,6 +68,7 @@ async function inputFromRequest(request: Request): Promise<AnalysisInput> {
     clinical_context: text(form, "clinical_context"),
     analysis_targets: targets(form),
     body_region: text(form, "body_region", "orthopedic") || "orthopedic",
+    output_language: normalizeLanguage(text(form, "output_language", "en")),
   }
 }
 
@@ -118,6 +121,90 @@ function sse(event: string, data: unknown): Uint8Array {
   const value = typeof data === "string" ? data : JSON.stringify(data)
   const lines = value.split(/\r?\n/).map((line) => `data: ${line}\n`).join("")
   return encoder.encode(`event: ${event}\n${lines}\n`)
+}
+
+function completedRun(runId: string): RunRecord {
+  const run = store.getRun(runId)
+  if (!run) throw new AppError(404, "EVIDENCE_INSUFFICIENT", `Run not found: ${runId}`)
+  if (!run.result || !["completed", "needs_review"].includes(run.status)) {
+    throw new AppError(409, "EVIDENCE_INSUFFICIENT", "Result chat is available only after the analysis has completed.")
+  }
+  return run
+}
+
+async function chatPayload(request: Request): Promise<{ content: string; language: ChatLanguage }> {
+  const contentType = request.headers.get("content-type")?.toLowerCase() ?? ""
+  if (!contentType.startsWith("application/json")) throw new AppError(415, "VALIDATION_FAILED", "Expected application/json")
+  const payload = await request.json() as Record<string, unknown>
+  const content = String(payload.content ?? "").trim()
+  if (!content || content.length > 2000) throw new AppError(400, "VALIDATION_FAILED", "Chat message must contain 1-2000 characters.")
+  return { content, language: normalizeLanguage(payload.language, "en") }
+}
+
+function chatStream(run: RunRecord, content: string, language: ChatLanguage, signal: AbortSignal): Response {
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (event: string, data: unknown) => {
+        try { controller.enqueue(sse(event, data)) } catch {}
+      }
+      try {
+        const userMessage = store.appendChatMessage({ run_id: run.run_id, role: "user", content, language })
+        send("chat.user", userMessage)
+        const history = store.chatThread(run.run_id, 12).messages
+        const request = buildResultChatRequest(run, history, language)
+        let responseContent = ""
+        let modelId = model.capabilities().model
+        for await (const event of model.stream(request, signal)) {
+          if (event.type === "content") {
+            responseContent += event.token
+            send("chat.token", { token: event.token })
+          } else {
+            modelId = model.capabilities().model
+          }
+        }
+        const clean = responseContent.trim()
+        if (!clean) throw new Error("MODEL_UNAVAILABLE: chat model returned no content")
+        const assistantMessage = store.appendChatMessage({ run_id: run.run_id, role: "assistant", content: clean, language, model_id: modelId })
+        send("chat.message", assistantMessage)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        send("chat.error", { error: message.split(":")[0] || "INTERNAL_ERROR", message })
+      } finally {
+        activeChats.delete(run.run_id)
+        send("done", "")
+        try { controller.close() } catch {}
+      }
+    },
+  })
+  return new Response(body, {
+    headers: {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+      "X-Accel-Buffering": "no",
+      "X-Content-Type-Options": "nosniff",
+    },
+  })
+}
+
+async function createChat(request: Request, runId: string): Promise<Response> {
+  const run = completedRun(runId)
+  if (!modelSettings.publicView().api_key_configured) throw new AppError(503, "MODEL_UNAVAILABLE", "API key is not configured. Open Model settings before using Result Chat.")
+  if (activeChats.has(runId)) throw new AppError(409, "CONFLICT_UNRESOLVED", "A chat response is already running for this result.")
+  const input = await chatPayload(request)
+  activeChats.add(runId)
+  if (request.headers.get("accept")?.includes("text/event-stream")) return chatStream(run, input.content, input.language, request.signal)
+  try {
+    const userMessage = store.appendChatMessage({ run_id: runId, role: "user", content: input.content, language: input.language })
+    const history = store.chatThread(runId, 12).messages
+    const generated = await model.generate(buildResultChatRequest(run, history, input.language), request.signal)
+    const content = generated.content.trim()
+    if (!content) throw new Error("MODEL_UNAVAILABLE: chat model returned no content")
+    const message = store.appendChatMessage({ run_id: runId, role: "assistant", content, language: input.language, model_id: generated.model_id })
+    return jsonResponse({ run_id: runId, user_message: userMessage, message })
+  } finally {
+    activeChats.delete(runId)
+  }
 }
 
 function eventStream(runId: string): Response {
@@ -190,10 +277,11 @@ async function createRun(request: Request, wait: boolean): Promise<Response> {
     events_url: `/api/runs/${encodeURIComponent(input.run_id)}/events`,
     result_url: `/api/runs/${encodeURIComponent(input.run_id)}`,
     trace_url: `/api/oir/trace/${encodeURIComponent(input.run_id)}`,
+    chat_url: `/api/runs/${encodeURIComponent(input.run_id)}/chat`,
   }, 202)
 }
 
-function staticResponse(name: "index.html" | "styles.css" | "app.js"): Response {
+function staticResponse(name: "index.html" | "styles.css" | "app.js" | "i18n.js"): Response {
   const file = Bun.file(join(config.webPath, name))
   const type = name.endsWith(".html") ? "text/html; charset=utf-8" : name.endsWith(".css") ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8"
   return new Response(file, { headers: { "Content-Type": type, "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" } })
@@ -202,9 +290,10 @@ function staticResponse(name: "index.html" | "styles.css" | "app.js"): Response 
 async function handler(request: Request): Promise<Response> {
   const url = new URL(request.url)
   try {
-    if (request.method === "GET" && url.pathname === "/") return staticResponse("index.html")
-    if (request.method === "GET" && url.pathname === "/styles.css") return staticResponse("styles.css")
-    if (request.method === "GET" && url.pathname === "/app.js") return staticResponse("app.js")
+    if (request.method === "GET" && url.pathname === "/") return await staticResponse("index.html")
+    if (request.method === "GET" && url.pathname === "/styles.css") return await staticResponse("styles.css")
+    if (request.method === "GET" && url.pathname === "/app.js") return await staticResponse("app.js")
+    if (request.method === "GET" && url.pathname === "/i18n.js") return await staticResponse("i18n.js")
     if (request.method === "GET" && ["/health", "/api/health"].includes(url.pathname)) return jsonResponse({
       ok: true, service: "jinxi-orthopedic-ai", version: config.version,
       model: model.capabilities(), api_key_configured: modelSettings.publicView().api_key_configured,
@@ -217,9 +306,9 @@ async function handler(request: Request): Promise<Response> {
       return jsonResponse(modelSettings.update(await request.json()))
     }
     if (request.method === "DELETE" && url.pathname === "/api/settings/model") return jsonResponse(modelSettings.reset())
-    if (request.method === "POST" && url.pathname === "/api/runs") return createRun(request, url.searchParams.get("wait") === "true")
-    if (request.method === "POST" && url.pathname === "/analyze") return createRun(request, true)
-    if (request.method === "POST" && url.pathname === "/upload") return createRun(request, false)
+    if (request.method === "POST" && url.pathname === "/api/runs") return await createRun(request, url.searchParams.get("wait") === "true")
+    if (request.method === "POST" && url.pathname === "/analyze") return await createRun(request, true)
+    if (request.method === "POST" && url.pathname === "/upload") return await createRun(request, false)
     if (request.method === "GET" && url.pathname === "/api/runs") return jsonResponse({ runs: store.listRuns(Number(url.searchParams.get("limit") || 30)) })
 
     const eventMatch = url.pathname.match(/^\/api\/runs\/([^/]+)\/events$/)
@@ -227,6 +316,20 @@ async function handler(request: Request): Promise<Response> {
     if (request.method === "GET" && url.pathname === "/analyze/stream") {
       const runId = url.searchParams.get("upload_id") || url.searchParams.get("run_id")
       return runId ? eventStream(runId) : jsonResponse({ error: "RUN_ID_REQUIRED" }, 400)
+    }
+    const chatMatch = url.pathname.match(/^\/api\/runs\/([^/]+)\/chat$/)
+    if (chatMatch?.[1]) {
+      const runId = decodeURIComponent(chatMatch[1])
+      if (request.method === "GET") {
+        completedRun(runId)
+        return jsonResponse(store.chatThread(runId))
+      }
+      if (request.method === "POST") return await createChat(request, runId)
+      if (request.method === "DELETE") {
+        completedRun(runId)
+        if (activeChats.has(runId)) throw new AppError(409, "CONFLICT_UNRESOLVED", "Cannot clear chat while a response is running.")
+        return jsonResponse({ run_id: runId, cleared: store.clearChat(runId) })
+      }
     }
     const runMatch = url.pathname.match(/^\/api\/runs\/([^/]+)$/)
     if (request.method === "GET" && runMatch?.[1]) {

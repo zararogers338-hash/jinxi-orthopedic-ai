@@ -12,6 +12,7 @@ import type { AnalysisInput } from "../src/jinxi/contracts.ts"
 import type { RunRecord } from "../src/core/contracts.ts"
 import { ClawError, ClawManager, YUHENG_AGENT_NAME } from "../src/compat/claw.ts"
 import { adaptYuhengToExecutionPlan, planWithYuheng } from "../src/compat/yuheng.ts"
+import { buildResultChatRequest } from "../src/jinxi/chat.ts"
 
 const tempFiles: string[] = []
 function store(): OIRStore {
@@ -66,7 +67,7 @@ describe("package and prompt governance", () => {
     const prompts = new PromptRegistry(packages, db)
     await prompts.refresh()
     const composition = prompts.compose("run_prompt_test", ["core.research-constitution", "jinxi.medical-policy", "jinxi.orthopedic-xray"], {
-      modality: "DX", body_part: "knee", view_position: "AP", analysis_targets: "fracture", clinical_context: "pain after fall",
+      modality: "DX", body_part: "knee", view_position: "AP", analysis_targets: "fracture", clinical_context: "pain after fall", output_language: "English",
     })
     expect(composition.layers.map((layer) => layer.priority)).toEqual([100, 200, 300])
     expect(composition.final_prompt).toContain("<untrusted_clinical_context>")
@@ -176,6 +177,7 @@ function input(runId: string): AnalysisInput {
     clinical_context: "fall with knee pain",
     analysis_targets: ["fracture", "alignment"],
     body_region: "knee",
+    output_language: "en",
   }
 }
 
@@ -216,6 +218,34 @@ describe("end-to-end research pipeline", () => {
     expect(events).toContain("run.result")
     expect(result.output_validation.attempts).toBe(2)
     expect(result.analysis_status).toBe("completed")
+    db.close()
+  })
+})
+
+describe("result-grounded chat", () => {
+  test("stores chat separately and builds a bounded immutable-result request", () => {
+    const db = store()
+    const now = Date.now()
+    const run: RunRecord = {
+      run_id: "run_chat_fixture", status: "completed", source_name: "knee.png", source_mime: "image/png",
+      source_sha256: "source-hash", body_region: "knee", created_at: now, updated_at: now,
+      result: { overall_impression: "Possible irregularity.", findings: [{ finding_id: "f1", confidence: .54, epistemic_label: "HYPOTHESIS" }], human_review_required: true },
+    }
+    db.beginRun({ ...run, result: undefined })
+    db.updateRun(run.run_id, "completed", run.result)
+    db.appendChatMessage({ run_id: run.run_id, role: "user", content: "Explain f1", language: "en" })
+    db.appendChatMessage({ run_id: run.run_id, role: "assistant", content: "f1 is a hypothesis.", language: "en", model_id: "fixture-chat" })
+    const thread = db.chatThread(run.run_id)
+    expect(thread.messages).toHaveLength(2)
+    const request = buildResultChatRequest(db.getRun(run.run_id)!, thread.messages, "zh-CN")
+    expect(request.system).toContain("immutable structured result")
+    expect(request.system).toContain('"finding_id":"f1"')
+    expect(request.system).toContain("Answer in concise Simplified Chinese")
+    expect(request.system).not.toContain("source-hash")
+    expect(request.images).toHaveLength(0)
+    expect(request.messages.map((message) => message.role)).toEqual(["user", "assistant"])
+    expect(db.clearChat(run.run_id)).toBe(2)
+    expect(db.chatThread(run.run_id).messages).toHaveLength(0)
     db.close()
   })
 })

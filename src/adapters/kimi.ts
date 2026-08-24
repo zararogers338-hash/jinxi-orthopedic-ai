@@ -7,8 +7,20 @@ function stopReason(value: string): GenerateResult["stop_reason"] {
 }
 
 function body(request: ModelRequest, stream: boolean, connection: ModelConnection): Record<string, unknown> {
-  const lastUser = [...request.messages].reverse().find((message) => message.role === "user")?.content || "Analyze this image."
-  const assistants = request.messages.filter((message) => message.role === "assistant")
+  let lastUserIndex = -1
+  for (let index = request.messages.length - 1; index >= 0; index -= 1) {
+    if (request.messages[index]?.role === "user") { lastUserIndex = index; break }
+  }
+  const conversation = request.messages.map((message, index) => {
+    if (index !== lastUserIndex || !request.images.length) return { role: message.role, content: message.content }
+    return {
+      role: "user",
+      content: [
+        ...request.images.map((image) => ({ type: "image_url", image_url: { url: `data:${image.mime_type};base64,${image.data}` } })),
+        { type: "text", text: message.content },
+      ],
+    }
+  })
   return {
     model: connection.model,
     temperature: 1,
@@ -16,14 +28,7 @@ function body(request: ModelRequest, stream: boolean, connection: ModelConnectio
     stream,
     messages: [
       { role: "system", content: request.system },
-      ...assistants,
-      {
-        role: "user",
-        content: [
-          ...request.images.map((image) => ({ type: "image_url", image_url: { url: `data:${image.mime_type};base64,${image.data}` } })),
-          { type: "text", text: lastUser },
-        ],
-      },
+      ...(conversation.length ? conversation : [{ role: "user", content: "Analyze this image." }]),
     ],
   }
 }

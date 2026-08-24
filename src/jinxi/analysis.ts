@@ -160,7 +160,15 @@ function repairRequest(request: ModelRequest, raw: string, repairPrompt: string)
   }
 }
 
-function degradedAnalysis(): ParsedAnalysis {
+function degradedAnalysis(language: AnalysisInput["output_language"]): ParsedAnalysis {
+  if (language === "zh-CN") {
+    return {
+      overall_impression: "携带原始影像完成一次重新生成后，自动输出仍未通过验证；本次运行未接受任何机器生成的影像结论。",
+      findings: [],
+      recommendations: ["请由骨科或放射科专业人员直接复核原始影像。"],
+      confidence_overall: 0,
+    }
+  }
   return {
     overall_impression: "Automated output validation failed after one image-grounded regeneration. No machine-generated imaging conclusion is available for this run.",
     findings: [],
@@ -198,6 +206,7 @@ export async function runJinxiAnalysis(input: AnalysisInput, runtime: AnalysisRu
     view_position: study.study.view_position || "unspecified",
     analysis_targets: input.analysis_targets.join(", ") || "general orthopedic assessment",
     clinical_context: input.clinical_context || "not provided",
+    output_language: input.output_language === "zh-CN" ? "Simplified Chinese (zh-CN)" : "English",
   }))
 
   const request: ModelRequest = {
@@ -242,6 +251,7 @@ export async function runJinxiAnalysis(input: AnalysisInput, runtime: AnalysisRu
       analysis_targets: input.analysis_targets.join(", ") || "general orthopedic assessment",
       clinical_context: input.clinical_context || "not provided",
       invalid_output_sha256: sha256(first.content),
+      output_language: input.output_language === "zh-CN" ? "Simplified Chinese (zh-CN)" : "English",
     })
     repairCompositionId = repairComposition.id
     final = await graph.step("repair", "Regenerate schema-valid output", () => runtime.model.generate(repairRequest(request, first.content, repairComposition.final_prompt), options.signal), {
@@ -253,7 +263,7 @@ export async function runJinxiAnalysis(input: AnalysisInput, runtime: AnalysisRu
   const validatorResults: Array<{ id: string; passed: boolean; issues: number }> = []
   let validationStatus: OutputValidationSummary["status"] = repaired ? "repaired" : "valid"
   if (!parsed) {
-    parsed = degradedAnalysis()
+    parsed = degradedAnalysis(input.output_language)
     validationStatus = "requires_review"
   } else {
     const pipeline = new ValidatorPipeline([new FindingsCompletenessValidator(), new MedicalConstitutionValidator()])
@@ -294,6 +304,7 @@ export async function runJinxiAnalysis(input: AnalysisInput, runtime: AnalysisRu
     output_validation: outputValidation,
     prompt_composition_id: repairCompositionId || composition.id,
     oir_object_count: 0,
+    output_language: input.output_language,
   }
 
   await graph.step("persist", "Persist evidence and provenance", () => {

@@ -1,6 +1,7 @@
 export type SupportedMime = "image/jpeg" | "image/png" | "image/webp" | "image/dicom"
 export type Severity = "normal" | "mild" | "moderate" | "severe" | "critical"
 export type EpistemicLabel = "INFERRED" | "HYPOTHESIS"
+export type OutputLanguage = "zh-CN" | "en"
 
 export interface DICOMPatientInfo {
   patient_id: string
@@ -86,6 +87,7 @@ export interface JinxiAnalysisResult {
   output_validation: OutputValidationSummary
   prompt_composition_id: string
   oir_object_count: number
+  output_language: OutputLanguage
 }
 
 export interface AnalysisInput {
@@ -96,6 +98,7 @@ export interface AnalysisInput {
   clinical_context: string
   analysis_targets: string[]
   body_region: string
+  output_language: OutputLanguage
 }
 
 export interface VisionImage {

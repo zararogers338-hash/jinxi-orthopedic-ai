@@ -183,3 +183,23 @@ export interface RunRecord {
   result?: unknown
   failure?: FailureRecord
 }
+
+export type ChatLanguage = "zh-CN" | "en"
+export type ChatRole = "user" | "assistant"
+
+export interface ChatMessageRecord {
+  message_id: string
+  run_id: string
+  role: ChatRole
+  content: string
+  language: ChatLanguage
+  model_id?: string
+  created_at: number
+}
+
+export interface ChatThreadRecord {
+  run_id: string
+  created_at: number
+  updated_at: number
+  messages: ChatMessageRecord[]
+}
